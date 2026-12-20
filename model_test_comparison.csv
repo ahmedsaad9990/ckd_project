@@ -1,0 +1,10 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,f1_weighted,roc_auc
+Logistic Regression,1.0,1.0,1.0,1.0,1.0,1.0
+SVM,1.0,1.0,1.0,1.0,1.0,1.0
+Stacking (LR meta),1.0,1.0,1.0,1.0,1.0,1.0
+Voting (soft),0.9875,0.9902,0.9833,0.9866,0.9875,1.0
+Random Forest,0.9875,0.9902,0.9833,0.9866,0.9875,0.9993
+Naive Bayes,0.975,0.9688,0.98,0.9737,0.9751,0.98
+KNN,0.975,0.9688,0.98,0.9737,0.9751,0.999
+Gradient Boosting,0.975,0.9808,0.9667,0.973,0.9748,1.0
+Decision Tree,0.95,0.9533,0.94,0.9459,0.9496,0.9653

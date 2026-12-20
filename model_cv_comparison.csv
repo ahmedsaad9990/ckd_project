@@ -1,0 +1,10 @@
+model,family,ensemble,accuracy_mean,accuracy_std,precision_macro_mean,precision_macro_std,recall_macro_mean,recall_macro_std,f1_macro_mean,f1_macro_std,roc_auc_mean,roc_auc_std,fit_time_mean,best_params,grid_best_score,fit_seconds
+SVM,kernel,no,0.9969,0.0063,0.996,0.008,0.9975,0.005,0.9967,0.0066,0.9998,0.0004,0.007,"{""model__C"": 1, ""model__gamma"": 0.01}",0.9967,0.01
+Logistic Regression,linear,no,0.9969,0.0063,0.9976,0.0049,0.9958,0.0083,0.9966,0.0067,1.0,0.0,0.0065,"{""model__C"": 1}",0.9966,0.01
+Random Forest,bagging ensemble,yes,0.9938,0.0125,0.9952,0.0095,0.9917,0.0167,0.9932,0.0136,0.9992,0.0017,0.1402,"{""model__max_depth"": null, ""model__min_samples_leaf"": 1}",0.9932,0.15
+Stacking (LR meta),ensemble - stacking,yes,0.9938,0.0125,0.9952,0.0095,0.9917,0.0167,0.9932,0.0136,0.9998,0.0004,0.5945,,,0.61
+Voting (soft),ensemble - voting,yes,0.9906,0.0125,0.9912,0.0108,0.9892,0.0162,0.9899,0.0135,0.9996,0.0008,0.2213,,,0.24
+Gradient Boosting,boosting ensemble,yes,0.9875,0.0182,0.9868,0.0182,0.9867,0.021,0.9866,0.0196,0.9979,0.0042,0.1082,"{""model__learning_rate"": 0.1, ""model__max_depth"": 2, ""model__n_estimators"": 200}",0.9866,0.12
+Decision Tree,tree,no,0.9781,0.0212,0.9778,0.0231,0.9758,0.0226,0.9766,0.0226,0.9777,0.024,0.0059,"{""model__max_depth"": 3, ""model__min_samples_leaf"": 3}",0.9766,0.01
+KNN,instance based,no,0.975,0.0212,0.97,0.024,0.98,0.017,0.9739,0.0219,0.9945,0.0068,0.0046,"{""model__n_neighbors"": 5, ""model__weights"": ""uniform""}",0.9739,0.0
+Naive Bayes,probabilistic,no,0.9625,0.0351,0.9578,0.0386,0.97,0.0281,0.9612,0.0361,0.97,0.0281,0.0048,,,0.0

@@ -1,0 +1,21 @@
+variant,why,model,f1_macro_mean,f1_macro_std,accuracy_mean,roc_auc_mean,fit_seconds
+1. Baseline (median + one-hot + standard),"Reference configuration: median imputation, most-frequent fill for categories, one-hot encoding, standard scaling.",Logistic Regression,0.9966,0.0067,0.9969,1.0,0.01
+1. Baseline (median + one-hot + standard),"Reference configuration: median imputation, most-frequent fill for categories, one-hot encoding, standard scaling.",Random Forest,0.9932,0.0136,0.9938,0.9992,0.15
+2. Mean imputation,"Mean is the classic default, but it is pulled by the skewed clinical measurements.",Logistic Regression,0.99,0.0133,0.9906,0.9996,0.01
+2. Mean imputation,"Mean is the classic default, but it is pulled by the skewed clinical measurements.",Random Forest,0.9899,0.0135,0.9906,0.9991,0.15
+3. KNN imputation,Fills a missing measurement from the 5 most similar patients instead of one global statistic.,Logistic Regression,0.9834,0.0104,0.9844,1.0,0.01
+3. KNN imputation,Fills a missing measurement from the 5 most similar patients instead of one global statistic.,Random Forest,0.9866,0.0125,0.9875,0.999,0.16
+4. MinMax scaling,"Squashes every feature to [0, 1]; shows how sensitive each model is to the scaler choice.",Logistic Regression,0.9803,0.0159,0.9812,1.0,0.01
+4. MinMax scaling,"Squashes every feature to [0, 1]; shows how sensitive each model is to the scaler choice.",Random Forest,0.9932,0.0136,0.9938,0.9992,0.15
+5. No scaling,Raw units. Distance- and margin-based models should suffer here.,Logistic Regression,0.9767,0.0201,0.9781,0.9977,0.18
+5. No scaling,Raw units. Distance- and margin-based models should suffer here.,Random Forest,0.9932,0.0136,0.9938,0.9992,0.15
+6. Ordinal encoding,"One column per category instead of k columns; cheaper, but invents an order.",Logistic Regression,0.9933,0.0082,0.9938,0.9996,0.01
+6. Ordinal encoding,"One column per category instead of k columns; cheaper, but invents an order.",Random Forest,0.9899,0.0135,0.9906,0.9986,0.15
+7. SelectKBest (k=10),Keeps the 10 features with the highest mutual information with the target.,Logistic Regression,0.9832,0.0184,0.9844,0.9985,0.04
+7. SelectKBest (k=10),Keeps the 10 features with the highest mutual information with the target.,Random Forest,0.9866,0.0196,0.9875,0.9973,0.17
+8. Class weights,Balances the loss instead of the data; keeps every original row.,Logistic Regression,0.9934,0.0081,0.9938,1.0,0.01
+8. Class weights,Balances the loss instead of the data; keeps every original row.,Random Forest,0.9899,0.0135,0.9906,0.9994,0.15
+9. SMOTE,Synthetic minority rows generated inside each training fold.,Logistic Regression,0.9933,0.0082,0.9938,1.0,0.01
+9. SMOTE,Synthetic minority rows generated inside each training fold.,Random Forest,0.9933,0.0082,0.9938,0.9992,0.16
+10. SMOTEENN,SMOTE followed by edited-nearest-neighbour cleaning of noisy rows.,Logistic Regression,0.9868,0.0123,0.9875,1.0,0.01
+10. SMOTEENN,SMOTE followed by edited-nearest-neighbour cleaning of noisy rows.,Random Forest,0.9933,0.0082,0.9938,0.9998,0.2

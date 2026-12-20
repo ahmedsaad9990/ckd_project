@@ -1,0 +1,13 @@
+# Theme for the Streamlit application: navy accent, light blue-grey panels.
+[theme]
+primaryColor = "#2A6F97"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F8FB"
+textColor = "#1D1D1F"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

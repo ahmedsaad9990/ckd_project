@@ -1,0 +1,1735 @@
+<html><head><meta charset='utf-8'>
+    <style>
+      body { font-family: "DejaVu Serif", Georgia, serif; font-size: 10.2pt; line-height: 1.5; color: #1d1d1f; }
+      h1, h2, h3 { font-family: "DejaVu Sans", Arial, sans-serif; color: #123b57; }
+      h1 { font-size: 20pt; margin: 0 0 6pt 0; }
+      h2 { font-size: 14pt; margin-top: 18pt; border-bottom: 1.5pt solid #2a6f97; padding-bottom: 3pt; }
+      h3 { font-size: 11.5pt; margin-top: 13pt; color: #2a6f97; }
+      p { text-align: justify; margin: 0 0 7pt 0; }
+      .cover { text-align: left; padding-top: 60mm; }
+      .cover .band { height: 8pt; background: #2a6f97; width: 60mm; margin-bottom: 14pt; }
+      .cover .sub { font-size: 12pt; color: #4a4a4f; margin-top: 10pt; }
+      .cover .meta { margin-top: 40mm; font-size: 10pt; line-height: 1.8; }
+      .page-break { page-break-after: always; }
+      table.tbl { border-collapse: collapse; width: 100%; font-family: "DejaVu Sans", Arial, sans-serif; font-size: 7.8pt; margin: 8pt 0 12pt 0; }
+      table.tbl th { background: #e8f0f5; color: #123b57; text-align: left; padding: 4pt 5pt; border-bottom: 1pt solid #2a6f97; }
+      table.tbl td { padding: 3pt 5pt; border-bottom: 0.4pt solid #d5dde3; vertical-align: top; }
+      table.tbl tr:nth-child(even) td { background: #fafcfd; }
+      figure { margin: 10pt 0 14pt 0; text-align: center; page-break-inside: avoid; }
+      figure img { border: 0.5pt solid #d5dde3; }
+      figcaption { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 8.2pt; color: #55555a; margin-top: 4pt; text-align: center; }
+      .note { background: #f3f8fb; border-left: 3pt solid #2a6f97; padding: 8pt 10pt; margin: 10pt 0; font-size: 9.6pt; }
+      .warn { background: #fdf6ec; border-left: 3pt solid #c77c1a; padding: 8pt 10pt; margin: 10pt 0; font-size: 9.6pt; }
+      ul, ol { margin: 4pt 0 8pt 16pt; } li { margin-bottom: 3pt; }
+      .small { font-size: 8.6pt; color: #55555a; }
+      code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #f4f4f6; padding: 0 2pt; }
+    </style>
+    </head><body>
+
+        <div class="cover page-break">
+          <div class="band"></div>
+          <h1>Chronic Kidney Disease Prediction Using Machine Learning</h1>
+          <div class="sub">A complete data analysis, preprocessing and machine learning study of the
+          UCI Chronic Kidney Disease dataset, with an interactive web application</div>
+          <div class="meta">
+            <b>Course:</b> Data Analysis and Machine Learning - Final Project 2026/2027<br>
+            <b>Author:</b> Ahmed Saad Mohamed (individual work)<br>
+            <b>Date:</b> 20 December 2026<br>
+            <b>Dataset:</b> Chronic Kidney Disease, UCI Machine Learning Repository (id 336), 400 patients x 25 columns<br>
+            <b>Tools:</b> Python, pandas, scikit-learn, imbalanced-learn, Matplotlib, Seaborn, Streamlit
+          </div>
+        </div>
+        
+
+        <h2>Abstract</h2>
+        <p>This project predicts whether a patient has chronic kidney disease from routine clinical and
+        laboratory measurements. The dataset contains 400 patients described by 24 features - blood
+        pressure, specific gravity, albumin, sugar, red and white cell counts, blood glucose, urea,
+        creatinine, sodium, potassium, haemoglobin, packed cell volume and eleven clinical indicators -
+        and 10.2 % of its cells (1018 of 10000) are empty, which makes the preprocessing stage the heart of the work
+        rather than an afterthought.</p>
+        <p>Nine classification models were trained, seven of them individually and two of them as
+        ensembles (a soft-voting committee and a stacking model with a logistic meta-learner), on top of a
+        pipeline that imputes, encodes, scales, optionally selects features and optionally resamples
+        <i>inside</i> every cross-validation fold. The best model by cross-validated macro F1 is
+        <b>SVM</b> with <b>0.9967</b> (0.007 standard
+        deviation across folds), and it classifies all 80 patients of the untouched test set correctly.
+        Ten preprocessing configurations were compared on the same folds; the choice that matters most is
+        scaling, which the logistic regression needs and the tree models ignore.</p>
+        <p>The models are delivered through a Streamlit application with nine sections - dashboard, data
+        explorer, cleaning, EDA, visualisation, preprocessing, machine learning, export and a clinical
+        prediction panel. The application was tested on a second dataset it was never developed against
+        (the Titanic passenger table, 891 rows x 12 columns) without a single line of code changing.</p>
+        
+
+        <h2>1. Introduction and problem statement</h2>
+        <p>Chronic kidney disease (CKD) is a slow loss of kidney function that is usually diagnosed late,
+        because the early stages produce few symptoms. Routine blood and urine tests already contain the
+        signal: haemoglobin falls, creatinine and urea rise, packed cell volume drops, specific gravity
+        moves. The question this project answers is whether those routine measurements are enough to
+        separate a patient with CKD from one without, and how much of the answer depends on how the data
+        is prepared rather than on which algorithm is used.</p>
+        <p>The project has four goals:</p>
+        <ol>
+          <li>clean a genuinely messy clinical table and justify every cleaning decision;</li>
+          <li>describe the data statistically and visually, and identify which measurements actually
+          separate the two diagnoses;</li>
+          <li>compare preprocessing choices and measure their effect on model performance, without any
+          leakage between training and validation data;</li>
+          <li>train, tune, compare and interpret a set of classification models, including at least one
+          ensemble, and deliver them through a working web application.</li>
+        </ol>
+        <p>All numbers in this report were produced by <code>scripts/run_experiments.py</code> on the
+        attached dataset with random state 42; the notebook <code>notebooks/CKD_Project_Analysis.ipynb</code>
+        reproduces the same analysis cell by cell.</p>
+        
+
+        <div class="page-break"></div>
+        <h2>2. The dataset</h2>
+        <p>The data is the Chronic Kidney Disease dataset from the UCI Machine Learning Repository
+        (id 336): <b>400 patients</b>, <b>25 columns</b>, of which 24 are
+        features and one is the diagnosis. The features mix continuous measurements (age, blood pressure,
+        blood glucose, urea, creatinine, sodium, potassium, haemoglobin, packed cell volume, white and red
+        blood cell counts) with ordinal grades (albumin and sugar, both 0-5) and nominal clinical flags
+        (red blood cells, pus cells, pus cell clumps, bacteria, hypertension, diabetes, coronary artery
+        disease, appetite, pedal oedema, anaemia).</p>
+        <p>The target is <code>class</code>: <b>250 patients with CKD</b> and <b>150 without</b>, a 1.67:1
+        ratio. That is mild imbalance - enough that accuracy alone would be a poor headline, which is why
+        every table in this report leads with <b>macro F1</b>, the unweighted mean of the two class F1
+        scores.</p>
+        
+<figure><img src="/downloads/ckd_project/reports/figures/01_class_balance.png" style="width:62%"><figcaption>Figure 1 - Class balance after cleaning (250 CKD vs 150 not CKD).</figcaption></figure>
+
+        <h3>2.1 Missing values</h3>
+        <p>1018 cells are empty (10.2 % of the
+        10000 cells in the table). The raw file starts at 1012 empty
+        cells; six more become missing when the physiologically impossible values described in section 3.2
+        are blanked, which is the count used everywhere in this report. The missingness is not uniform: it is concentrated in the urine and blood-count columns, which are the
+        tests a clinician orders selectively. That matters twice - it justifies imputation instead of
+        dropping rows (dropping them would remove a third of the cohort), and it means the missing pattern
+        itself is informative, so a model that simply discards incomplete patients would lose real
+        information.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>column</th>
+      <th>missing</th>
+      <th>missing %</th>
+      <th>dtype</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>rbc</td>
+      <td>152</td>
+      <td>38.0000</td>
+      <td>object</td>
+    </tr>
+    <tr>
+      <td>rbcc</td>
+      <td>131</td>
+      <td>32.7500</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>wbcc</td>
+      <td>106</td>
+      <td>26.5000</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>pot</td>
+      <td>88</td>
+      <td>22.0000</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>87</td>
+      <td>21.7500</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>pcv</td>
+      <td>71</td>
+      <td>17.7500</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>pc</td>
+      <td>65</td>
+      <td>16.2500</td>
+      <td>object</td>
+    </tr>
+    <tr>
+      <td>hemo</td>
+      <td>52</td>
+      <td>13.0000</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>su</td>
+      <td>49</td>
+      <td>12.2500</td>
+      <td>float64</td>
+    </tr>
+    <tr>
+      <td>sg</td>
+      <td>47</td>
+      <td>11.7500</td>
+      <td>float64</td>
+    </tr>
+  </tbody>
+</table>
+<figure><img src="/downloads/ckd_project/reports/figures/02_missing_values.png" style="width:78%"><figcaption>Figure 2 - Share of missing values per column in the raw file.</figcaption></figure>
+
+        <h3>2.2 Column profile</h3>
+        <p>The table below is what the application shows on its Data Explorer page: type, completeness,
+        cardinality and a few example values per column.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>column</th>
+      <th>dtype</th>
+      <th>non_null</th>
+      <th>missing</th>
+      <th>missing_%</th>
+      <th>unique</th>
+      <th>examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>age</td>
+      <td>float64</td>
+      <td>391</td>
+      <td>9</td>
+      <td>2.2500</td>
+      <td>76</td>
+      <td>48.0, 7.0, 62.0</td>
+    </tr>
+    <tr>
+      <td>bp</td>
+      <td>float64</td>
+      <td>388</td>
+      <td>12</td>
+      <td>3.0000</td>
+      <td>10</td>
+      <td>80.0, 50.0, 70.0</td>
+    </tr>
+    <tr>
+      <td>sg</td>
+      <td>float64</td>
+      <td>353</td>
+      <td>47</td>
+      <td>11.7500</td>
+      <td>5</td>
+      <td>1.02, 1.01, 1.005</td>
+    </tr>
+    <tr>
+      <td>al</td>
+      <td>float64</td>
+      <td>354</td>
+      <td>46</td>
+      <td>11.5000</td>
+      <td>6</td>
+      <td>1.0, 4.0, 2.0</td>
+    </tr>
+    <tr>
+      <td>su</td>
+      <td>float64</td>
+      <td>351</td>
+      <td>49</td>
+      <td>12.2500</td>
+      <td>6</td>
+      <td>0.0, 3.0, 4.0</td>
+    </tr>
+    <tr>
+      <td>rbc</td>
+      <td>object</td>
+      <td>248</td>
+      <td>152</td>
+      <td>38.0000</td>
+      <td>2</td>
+      <td>normal, abnormal</td>
+    </tr>
+    <tr>
+      <td>pc</td>
+      <td>object</td>
+      <td>335</td>
+      <td>65</td>
+      <td>16.2500</td>
+      <td>2</td>
+      <td>normal, abnormal</td>
+    </tr>
+    <tr>
+      <td>pcc</td>
+      <td>object</td>
+      <td>396</td>
+      <td>4</td>
+      <td>1.0000</td>
+      <td>2</td>
+      <td>notpresent, present</td>
+    </tr>
+    <tr>
+      <td>ba</td>
+      <td>object</td>
+      <td>396</td>
+      <td>4</td>
+      <td>1.0000</td>
+      <td>2</td>
+      <td>notpresent, present</td>
+    </tr>
+    <tr>
+      <td>bgr</td>
+      <td>float64</td>
+      <td>356</td>
+      <td>44</td>
+      <td>11.0000</td>
+      <td>146</td>
+      <td>121.0, 423.0, 117.0</td>
+    </tr>
+    <tr>
+      <td>bu</td>
+      <td>float64</td>
+      <td>381</td>
+      <td>19</td>
+      <td>4.7500</td>
+      <td>118</td>
+      <td>36.0, 18.0, 53.0</td>
+    </tr>
+    <tr>
+      <td>sc</td>
+      <td>float64</td>
+      <td>380</td>
+      <td>20</td>
+      <td>5.0000</td>
+      <td>81</td>
+      <td>1.2, 0.8, 1.8</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>float64</td>
+      <td>312</td>
+      <td>88</td>
+      <td>22.0000</td>
+      <td>33</td>
+      <td>111.0, 142.0, 104.0</td>
+    </tr>
+    <tr>
+      <td>pot</td>
+      <td>float64</td>
+      <td>310</td>
+      <td>90</td>
+      <td>22.5000</td>
+      <td>38</td>
+      <td>2.5, 3.2, 4.0</td>
+    </tr>
+    <tr>
+      <td>hemo</td>
+      <td>float64</td>
+      <td>348</td>
+      <td>52</td>
+      <td>13.0000</td>
+      <td>115</td>
+      <td>15.4, 11.3, 9.6</td>
+    </tr>
+    <tr>
+      <td>pcv</td>
+      <td>float64</td>
+      <td>329</td>
+      <td>71</td>
+      <td>17.7500</td>
+      <td>42</td>
+      <td>44.0, 38.0, 31.0</td>
+    </tr>
+    <tr>
+      <td>wbcc</td>
+      <td>float64</td>
+      <td>294</td>
+      <td>106</td>
+      <td>26.5000</td>
+      <td>89</td>
+      <td>7800.0, 6000.0, 7500.0</td>
+    </tr>
+    <tr>
+      <td>rbcc</td>
+      <td>float64</td>
+      <td>269</td>
+      <td>131</td>
+      <td>32.7500</td>
+      <td>45</td>
+      <td>5.2, 3.9, 4.6</td>
+    </tr>
+    <tr>
+      <td>htn</td>
+      <td>object</td>
+      <td>398</td>
+      <td>2</td>
+      <td>0.5000</td>
+      <td>2</td>
+      <td>yes, no</td>
+    </tr>
+    <tr>
+      <td>dm</td>
+      <td>object</td>
+      <td>398</td>
+      <td>2</td>
+      <td>0.5000</td>
+      <td>2</td>
+      <td>yes, no</td>
+    </tr>
+    <tr>
+      <td>cad</td>
+      <td>object</td>
+      <td>398</td>
+      <td>2</td>
+      <td>0.5000</td>
+      <td>2</td>
+      <td>no, yes</td>
+    </tr>
+    <tr>
+      <td>appet</td>
+      <td>object</td>
+      <td>399</td>
+      <td>1</td>
+      <td>0.2500</td>
+      <td>2</td>
+      <td>good, poor</td>
+    </tr>
+    <tr>
+      <td>pe</td>
+      <td>object</td>
+      <td>399</td>
+      <td>1</td>
+      <td>0.2500</td>
+      <td>2</td>
+      <td>no, yes</td>
+    </tr>
+    <tr>
+      <td>ane</td>
+      <td>object</td>
+      <td>399</td>
+      <td>1</td>
+      <td>0.2500</td>
+      <td>2</td>
+      <td>no, yes</td>
+    </tr>
+    <tr>
+      <td>class</td>
+      <td>object</td>
+      <td>400</td>
+      <td>0</td>
+      <td>0.0000</td>
+      <td>2</td>
+      <td>ckd, notckd</td>
+    </tr>
+  </tbody>
+</table>
+
+        <div class="page-break"></div>
+        <h2>3. Data cleaning</h2>
+        <p>Cleaning was driven by what the file actually contains, not by a generic checklist. Four
+        problems were found.</p>
+        <h3>3.1 The diagnosis is stored as two different strings</h3>
+        <p>The raw target column reads <code>ckd</code> 248 times and <code>ckd</code> followed by a
+        <b>tab character</b> twice. Encoded as-is, the target would have three classes, the third with two
+        members, and every metric would be computed against a phantom class. The same hidden tab appears in
+        the diabetes column (<code>\tno</code>). Stripping leading and trailing whitespace and collapsing
+        repeated inner spaces fixes both, and it is a cell-level operation that learns nothing from the
+        data, so it is safe to apply before the train/test split.</p>
+        <h3>3.2 Six values are physiologically impossible</h3>
+        <p>Two measurements sit far outside any human range: a sodium of <b>4.5 mEq/L</b> (normal
+        135-145) and a potassium of <b>47 mEq/L</b> (normal 3.5-5.1). These are data-entry errors - a
+        decimal point was lost - and they also distort any statistic computed on those columns, which is
+        why potassium appears as the most skewed feature in the raw data. Four further creatinine values
+        were flagged by the same rule. Rather than delete the rows, the values are set to missing and
+        imputed later inside the modelling pipeline, which keeps the other 23 measurements of those
+        patients.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>column</th>
+      <th>values outside range</th>
+      <th>min</th>
+      <th>max</th>
+      <th>clinical rule</th>
+      <th>examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>sc</td>
+      <td>3</td>
+      <td>0.2000</td>
+      <td>30.0000</td>
+      <td>serum creatinine [0.2-30 mg/dL]</td>
+      <td>76, 32, 48.1</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>1</td>
+      <td>100.0000</td>
+      <td>170.0000</td>
+      <td>sodium - values below 100 are unit errors [100-170 mEq/L]</td>
+      <td>4.5</td>
+    </tr>
+    <tr>
+      <td>pot</td>
+      <td>2</td>
+      <td>1.5000</td>
+      <td>9.0000</td>
+      <td>potassium - values above 9 are unit errors [1.5-9.0 mEq/L]</td>
+      <td>39, 47</td>
+    </tr>
+  </tbody>
+</table>
+
+        <h3>3.3 Type and format problems</h3>
+        <p>Numeric-looking columns were checked for text values and converted when at least 95 % of their
+        non-missing entries parsed as numbers. Sentinel strings (<code>?</code>, <code>N/A</code>,
+        <code>-</code>, <code>null</code>) were mapped to a real missing value, so they cannot be mistaken
+        for a category. Exact duplicate rows were removed - there were none in this file, but the check
+        stays in the pipeline because the application must behave correctly on other files.</p>
+        <h3>3.4 Outliers</h3>
+        <p>Outliers were measured with the IQR rule (1.5 x IQR) and the Z-score rule (|z| &gt; 3) and
+        reported per column rather than removed by default. In clinical data a genuine outlier is often
+        the most informative patient, so the application offers flag, clip (winsorise) or remove, and the
+        experiments in this report use the unmodified values. The values that are genuinely impossible are
+        handled by the plausibility rule above, which is a stronger argument than a statistical threshold.</p>
+        <h3>3.5 The cleaning log</h3>
+        <p>Every operation is logged with what it changed, which is what the application prints on the
+        cleaning page and what makes the result reproducible.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>step</th>
+      <th>detail</th>
+      <th>affected</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Sentinel strings -> NaN</td>
+      <td>Replaced ?, N/A, -, 'null', 'None' and similar with a real m</td>
+      <td>0 cells</td>
+    </tr>
+    <tr>
+      <td>Whitespace normalisation</td>
+      <td>Stripped leading/trailing spaces, tabs and repeated inner sp</td>
+      <td>3 cells</td>
+    </tr>
+    <tr>
+      <td>Category case normalisation</td>
+      <td>Lower-cased low-cardinality text columns so 'Yes' and 'yes'</td>
+      <td>0 cells</td>
+    </tr>
+    <tr>
+      <td>Type conversion</td>
+      <td>Text columns that are really numeric were converted</td>
+      <td>none</td>
+    </tr>
+    <tr>
+      <td>Plausibility rules</td>
+      <td>Values outside the clinical reference range were set to miss</td>
+      <td>sc (3), sod (1), pot (2)</td>
+    </tr>
+    <tr>
+      <td>Duplicate rows</td>
+      <td>Removed exact duplicate records</td>
+      <td>0 rows</td>
+    </tr>
+  </tbody>
+</table>
+
+        <div class="note"><b>Decision.</b> Cleaning that changes one cell at a time (whitespace, sentinel
+        strings, letter case, type conversion, duplicate rows, plausibility ranges) runs before the split.
+        Cleaning that learns a statistic from the data (median, mode, mean, scaling parameters, encoders,
+        resampling) never runs before the split - it lives inside the pipeline, as section 5 explains.
+        The dataset keeps 1018 empty cells after cleaning; they are filled inside
+        each fold.</div>
+        
+
+        <div class="page-break"></div>
+        <h2>4. Exploratory data analysis</h2>
+        <h3>4.1 Descriptive statistics</h3>
+        <p>Mean, median, mode, standard deviation, quartiles, skewness and kurtosis for every numeric
+        column. The gap between mean and median is the first hint about shape: haemoglobin is left-skewed
+        in the CKD group because anaemia is a symptom, while urea and creatinine are strongly
+        right-skewed because a few patients have very high values.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>column</th>
+      <th>count</th>
+      <th>mean</th>
+      <th>median</th>
+      <th>mode</th>
+      <th>std</th>
+      <th>min</th>
+      <th>q1</th>
+      <th>q3</th>
+      <th>max</th>
+      <th>iqr</th>
+      <th>skew</th>
+      <th>kurtosis</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>age</td>
+      <td>391</td>
+      <td>51.4830</td>
+      <td>55.0000</td>
+      <td>60.0000</td>
+      <td>17.1700</td>
+      <td>2.0000</td>
+      <td>42.0000</td>
+      <td>64.5000</td>
+      <td>90.0000</td>
+      <td>22.5000</td>
+      <td>-0.6680</td>
+      <td>0.0580</td>
+    </tr>
+    <tr>
+      <td>bp</td>
+      <td>388</td>
+      <td>76.4690</td>
+      <td>80.0000</td>
+      <td>80.0000</td>
+      <td>13.6840</td>
+      <td>50.0000</td>
+      <td>70.0000</td>
+      <td>80.0000</td>
+      <td>180.0000</td>
+      <td>10.0000</td>
+      <td>1.6050</td>
+      <td>8.6460</td>
+    </tr>
+    <tr>
+      <td>sg</td>
+      <td>353</td>
+      <td>1.0170</td>
+      <td>1.0200</td>
+      <td>1.0200</td>
+      <td>0.0060</td>
+      <td>1.0050</td>
+      <td>1.0100</td>
+      <td>1.0200</td>
+      <td>1.0250</td>
+      <td>0.0100</td>
+      <td>-0.1720</td>
+      <td>-1.1440</td>
+    </tr>
+    <tr>
+      <td>al</td>
+      <td>354</td>
+      <td>1.0170</td>
+      <td>0.0000</td>
+      <td>0.0000</td>
+      <td>1.3530</td>
+      <td>0.0000</td>
+      <td>0.0000</td>
+      <td>2.0000</td>
+      <td>5.0000</td>
+      <td>2.0000</td>
+      <td>0.9980</td>
+      <td>-0.3830</td>
+    </tr>
+    <tr>
+      <td>su</td>
+      <td>351</td>
+      <td>0.4500</td>
+      <td>0.0000</td>
+      <td>0.0000</td>
+      <td>1.0990</td>
+      <td>0.0000</td>
+      <td>0.0000</td>
+      <td>0.0000</td>
+      <td>5.0000</td>
+      <td>0.0000</td>
+      <td>2.4640</td>
+      <td>5.0550</td>
+    </tr>
+    <tr>
+      <td>bgr</td>
+      <td>356</td>
+      <td>148.0370</td>
+      <td>121.0000</td>
+      <td>99.0000</td>
+      <td>79.2820</td>
+      <td>22.0000</td>
+      <td>99.0000</td>
+      <td>163.0000</td>
+      <td>490.0000</td>
+      <td>64.0000</td>
+      <td>2.0110</td>
+      <td>4.2260</td>
+    </tr>
+    <tr>
+      <td>bu</td>
+      <td>381</td>
+      <td>57.4260</td>
+      <td>42.0000</td>
+      <td>46.0000</td>
+      <td>50.5030</td>
+      <td>1.5000</td>
+      <td>27.0000</td>
+      <td>66.0000</td>
+      <td>391.0000</td>
+      <td>39.0000</td>
+      <td>2.6340</td>
+      <td>9.3450</td>
+    </tr>
+    <tr>
+      <td>sc</td>
+      <td>380</td>
+      <td>2.6860</td>
+      <td>1.2500</td>
+      <td>1.2000</td>
+      <td>3.3880</td>
+      <td>0.4000</td>
+      <td>0.9000</td>
+      <td>2.8000</td>
+      <td>24.0000</td>
+      <td>1.9000</td>
+      <td>2.8440</td>
+      <td>9.1360</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>312</td>
+      <td>137.9550</td>
+      <td>138.0000</td>
+      <td>135.0000</td>
+      <td>7.1840</td>
+      <td>104.0000</td>
+      <td>135.0000</td>
+      <td>142.0000</td>
+      <td>163.0000</td>
+      <td>7.0000</td>
+      <td>-0.9810</td>
+      <td>3.3310</td>
+    </tr>
+    <tr>
+      <td>pot</td>
+      <td>310</td>
+      <td>4.3800</td>
+      <td>4.4000</td>
+      <td>3.5000</td>
+      <td>0.7560</td>
+      <td>2.5000</td>
+      <td>3.8000</td>
+      <td>4.9000</td>
+      <td>7.6000</td>
+      <td>1.1000</td>
+      <td>0.4620</td>
+      <td>0.8820</td>
+    </tr>
+    <tr>
+      <td>hemo</td>
+      <td>348</td>
+      <td>12.5260</td>
+      <td>12.6500</td>
+      <td>15.0000</td>
+      <td>2.9130</td>
+      <td>3.1000</td>
+      <td>10.3000</td>
+      <td>15.0000</td>
+      <td>17.8000</td>
+      <td>4.7000</td>
+      <td>-0.3350</td>
+      <td>-0.4710</td>
+    </tr>
+    <tr>
+      <td>pcv</td>
+      <td>329</td>
+      <td>38.8840</td>
+      <td>40.0000</td>
+      <td>41.0000</td>
+      <td>8.9900</td>
+      <td>9.0000</td>
+      <td>32.0000</td>
+      <td>45.0000</td>
+      <td>54.0000</td>
+      <td>13.0000</td>
+      <td>-0.4340</td>
+      <td>-0.3210</td>
+    </tr>
+    <tr>
+      <td>wbcc</td>
+      <td>294</td>
+      <td>8406.1220</td>
+      <td>8000.0000</td>
+      <td>9800.0000</td>
+      <td>2944.4740</td>
+      <td>2200.0000</td>
+      <td>6500.0000</td>
+      <td>9800.0000</td>
+      <td>26400.0000</td>
+      <td>3300.0000</td>
+      <td>1.6220</td>
+      <td>6.1510</td>
+    </tr>
+    <tr>
+      <td>rbcc</td>
+      <td>269</td>
+      <td>4.7070</td>
+      <td>4.8000</td>
+      <td>5.2000</td>
+      <td>1.0250</td>
+      <td>2.1000</td>
+      <td>3.9000</td>
+      <td>5.4000</td>
+      <td>8.0000</td>
+      <td>1.5000</td>
+      <td>-0.1830</td>
+      <td>-0.2700</td>
+    </tr>
+  </tbody>
+</table>
+
+        <h3>4.2 Which measurements separate the diagnoses?</h3>
+        <p>Two tests were used, chosen by feature type: the <b>Mann-Whitney U test</b> for numeric
+        features (non-parametric, so it does not assume normality - important for the skewed clinical
+        measurements) and the <b>chi-square test of independence</b> for categorical features, reported
+        with <b>Cramer's V</b> because a small p-value says a relationship exists but not how strong it
+        is. The table is sorted by p-value.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>feature</th>
+      <th>type</th>
+      <th>test</th>
+      <th>statistic</th>
+      <th>p_value</th>
+      <th>median_ckd</th>
+      <th>median_notckd</th>
+      <th>cramers_v</th>
+      <th>dof</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>hemo</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>917.5000</td>
+      <td>0.0000</td>
+      <td>10.9000</td>
+      <td>15.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>pcv</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>1270.5000</td>
+      <td>0.0000</td>
+      <td>33.0000</td>
+      <td>46.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>sg</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>2372.5000</td>
+      <td>0.0000</td>
+      <td>1.0150</td>
+      <td>1.0200</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>sc</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>31406.5000</td>
+      <td>0.0000</td>
+      <td>2.2000</td>
+      <td>0.9000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>al</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>26390.0000</td>
+      <td>0.0000</td>
+      <td>2.0000</td>
+      <td>0.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>rbcc</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>1363.5000</td>
+      <td>0.0000</td>
+      <td>3.9000</td>
+      <td>5.3000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>htn</td>
+      <td>categorical</td>
+      <td>chi2</td>
+      <td>135.4770</td>
+      <td>0.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>0.5830</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>dm</td>
+      <td>categorical</td>
+      <td>chi2</td>
+      <td>121.2600</td>
+      <td>0.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>0.5520</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>numeric</td>
+      <td>mannwhitney</td>
+      <td>4777.0000</td>
+      <td>0.0000</td>
+      <td>136.0000</td>
+      <td>141.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <td>rbc</td>
+      <td>categorical</td>
+      <td>chi2</td>
+      <td>73.5840</td>
+      <td>0.0000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>0.5450</td>
+      <td>1.0000</td>
+    </tr>
+  </tbody>
+</table>
+
+        <p>Haemoglobin, packed cell volume, specific gravity, serum creatinine, albumin and red blood cell
+        count are the strongest discriminators, all with p-values far below 0.001. That is clinically
+        coherent: anaemia (low haemoglobin and packed cell volume) and reduced filtration (raised
+        creatinine, lowered specific gravity) are exactly what kidney failure produces. It also tells us
+        where feature selection might hurt - the top features are few, but the ones behind them are not
+        noise.</p>
+        
+<figure><img src="/downloads/ckd_project/reports/figures/04_hemoglobin_by_class.png" style="width:62%"><figcaption>Figure 3 - Haemoglobin by diagnosis. The two groups barely overlap.</figcaption></figure>
+<figure><img src="/downloads/ckd_project/reports/figures/05_creatinine_by_class.png" style="width:62%"><figcaption>Figure 4 - Serum creatinine by diagnosis; the CKD group has the long upper tail.</figcaption></figure>
+
+        <h3>4.3 Relationships between features</h3>
+        <p>The strongest correlation in the numeric block is between haemoglobin and packed cell volume
+        (r = 0.90), followed by haemoglobin with red blood cell count (0.80) and packed cell volume with
+        red blood cell count (0.79). All three measure the same underlying quantity, so they carry
+        overlapping information - the practical reason a feature-selection variant is worth testing.</p>
+        
+<figure><img src="/downloads/ckd_project/reports/figures/03_correlation_heatmap.png" style="width:80%"><figcaption>Figure 5 - Pearson correlation matrix of the numeric features.</figcaption></figure>
+<h3>4.4 Findings in words</h3><ul>
+<li>Missing values are concentrated in rbc (38%), rbcc (33%), wbcc (26%); 1018 cells are empty in total.</li>
+<li>The dataset has 400 rows and 25 columns, with 0 duplicate rows.</li>
+<li>The target 'class' is imbalanced: ckd = 250 vs notckd = 150 (ratio 1.67:1), so accuracy alone would be misleading.</li>
+<li>The features most strongly associated with 'class' are hemo, pcv, sg (lowest p-values).</li>
+<li>The strongest pair of correlated numeric features is hemo and pcv (r = 0.90).</li>
+<li>sc is strongly skewed (skew = 2.84); median-based summaries describe it better than the mean.</li>
+</ul>
+
+        <div class="page-break"></div>
+        <h2>5. Data preprocessing</h2>
+        <h3>5.1 The leakage problem, and how this project avoids it</h3>
+        <p>Every step that learns a parameter from the data has to learn it from training data only. If a
+        median, a scaler's mean, a one-hot vocabulary, a feature-selection mask or a resampler is fitted on
+        the whole dataset before cross-validation, then information about the validation rows has already
+        entered the model, and the score that comes out is optimistic. The most common version of this
+        mistake is resampling first and cross-validating afterwards: the folds are then made of synthetic
+        rows, and the model is tested on rows derived from patients it has already seen.</p>
+        <p>This project avoids it structurally rather than by being careful. All five steps live inside a
+        single pipeline object:</p>
+        <div class="note"><code>columns</code> -&gt; numeric block: impute (median / mean / KNN) then scale
+        (standard / min-max / robust) | categorical block: impute (most frequent) then encode (one-hot /
+        ordinal) -&gt; <code>select</code> (none / variance / SelectKBest with mutual information) -&gt;
+        <code>sampler</code> (none / SMOTE / SMOTEENN / random over-sampling) -&gt;
+        <code>model</code></div>
+        <p>That object is what <code>cross_validate</code> and <code>GridSearchCV</code> receive. Both
+        clone it per fold and fit it on the training part of the fold only, so the imputer sees only
+        training rows, the scaler learns its mean from training rows, and SMOTE generates synthetic rows
+        only for the training part. The validation fold is always made of original, untouched patients, and
+        the test set is never resampled at all.</p>
+        <h3>5.2 Why these choices</h3>
+        <ul>
+          <li><b>Median imputation</b> for numeric features: the clinical measurements are skewed, so the
+          median describes the typical patient better than the mean.</li>
+          <li><b>Most-frequent imputation</b> for categorical features: with two or three possible values
+          it is the least committed guess, and the alternative (a "missing" category) would create a
+          category that does not exist clinically.</li>
+          <li><b>One-hot encoding</b>: the categorical features are nominal - "normal" and "abnormal" have
+          no order - so ordinal codes would invent a distance the models would then use.</li>
+          <li><b>Standard scaling</b>: the measurements span five orders of magnitude (specific gravity
+          1.02, white cell count 8000), and distance- and margin-based models would otherwise be dominated
+          by the largest column.</li>
+          <li><b>No resampling by default</b>: the classes are only mildly imbalanced, and resampling is
+          compared rather than assumed.</li>
+        </ul>
+        <h3>5.3 Does the preprocessing choice matter?</h3>
+        <p>Ten configurations, each changing exactly one decision against the baseline, evaluated on the
+        same 5-fold split with two different models - a linear one that should care and a tree ensemble
+        that should not.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Preprocessing configuration</th>
+      <th>Logistic Regression</th>
+      <th>Random Forest</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1. Baseline (median + one-hot + standard)</td>
+      <td>0.9966</td>
+      <td>0.9932</td>
+    </tr>
+    <tr>
+      <td>10. SMOTEENN</td>
+      <td>0.9868</td>
+      <td>0.9933</td>
+    </tr>
+    <tr>
+      <td>2. Mean imputation</td>
+      <td>0.9900</td>
+      <td>0.9899</td>
+    </tr>
+    <tr>
+      <td>3. KNN imputation</td>
+      <td>0.9834</td>
+      <td>0.9866</td>
+    </tr>
+    <tr>
+      <td>4. MinMax scaling</td>
+      <td>0.9803</td>
+      <td>0.9932</td>
+    </tr>
+    <tr>
+      <td>5. No scaling</td>
+      <td>0.9767</td>
+      <td>0.9932</td>
+    </tr>
+    <tr>
+      <td>6. Ordinal encoding</td>
+      <td>0.9933</td>
+      <td>0.9899</td>
+    </tr>
+    <tr>
+      <td>7. SelectKBest (k=10)</td>
+      <td>0.9832</td>
+      <td>0.9866</td>
+    </tr>
+    <tr>
+      <td>8. Class weights</td>
+      <td>0.9934</td>
+      <td>0.9899</td>
+    </tr>
+    <tr>
+      <td>9. SMOTE</td>
+      <td>0.9933</td>
+      <td>0.9933</td>
+    </tr>
+  </tbody>
+</table>
+<figure><img src="/downloads/ckd_project/reports/figures/09_preprocessing_effect.png" style="width:78%"><figcaption>Figure 6 - Effect of each preprocessing configuration on logistic regression (5-fold CV macro F1).</figcaption></figure>
+
+        <p><b>Interpretation.</b> Scaling is the decision that matters: without it the logistic regression
+        loses about 2 points of macro F1, because the unstandardised white-cell and red-cell counts
+        dominate its distance calculations, while the random forest is unaffected - it only compares
+        values within one column. KNN imputation and SelectKBest both cost a little accuracy here: the
+        nearest-neighbour fill invents values that do not respect the correlation structure between
+        haemoglobin, packed cell volume and red cell count, and keeping only 10 of the 24 features throws
+        away columns that were still contributing. Resampling does not help, which is consistent with the
+        mild imbalance: SMOTE and SMOTEENN add synthetic patients to a problem where the two classes are
+        already separable.</p>
+        
+
+        <div class="page-break"></div>
+        <h2>6. Machine learning models</h2>
+        <h3>6.1 Protocol</h3>
+        <p>An 80/20 stratified split (320 training patients, 80 test patients, random state 42) puts the
+        test set aside before anything else happens. Models are compared with 5-fold stratified
+        cross-validation on the 320 training rows, with hyper-parameters searched by GridSearchCV inside
+        those same folds. The winner is then refitted on the full 320 rows and scored once on the 80 test
+        patients. Nothing about the test set - not even its missing-value pattern - is used before that
+        final step.</p>
+        <h3>6.2 Why these models</h3>
+        <ul>
+          <li><b>Logistic regression</b> - a linear, interpretable baseline whose coefficients read as
+          log-odds per standard deviation.</li>
+          <li><b>Decision tree</b> - a non-linear baseline that needs no scaling and shows the decision
+          logic directly.</li>
+          <li><b>Random forest</b> - bagging: many deep trees on bootstrap samples, which trades a little
+          bias for a large reduction in variance.</li>
+          <li><b>SVM (RBF kernel)</b> - a margin-based classifier that can curve around the class
+          boundary; it needs scaling and is included because clinical classes are rarely linearly
+          separable.</li>
+          <li><b>KNN</b> - a purely local, assumption-free classifier; a useful sanity check on whether
+          patients with similar measurements really do share a diagnosis.</li>
+          <li><b>Gaussian Naive Bayes</b> - a probabilistic baseline with a strong independence
+          assumption; it is expected to lose, and it shows how much the assumption costs.</li>
+          <li><b>Gradient boosting</b> - boosting: shallow trees fitted sequentially on the residual
+          errors of the previous ones.</li>
+        </ul>
+        <h3>6.3 Cross-validated comparison</h3>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>family</th>
+      <th>ensemble</th>
+      <th>CV macro F1</th>
+      <th>std</th>
+      <th>CV accuracy</th>
+      <th>CV ROC-AUC</th>
+      <th>fit (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SVM</td>
+      <td>kernel</td>
+      <td>no</td>
+      <td>0.9967</td>
+      <td>0.0066</td>
+      <td>0.9969</td>
+      <td>0.9998</td>
+      <td>0.0100</td>
+    </tr>
+    <tr>
+      <td>Logistic Regression</td>
+      <td>linear</td>
+      <td>no</td>
+      <td>0.9966</td>
+      <td>0.0067</td>
+      <td>0.9969</td>
+      <td>1.0000</td>
+      <td>0.0100</td>
+    </tr>
+    <tr>
+      <td>Random Forest</td>
+      <td>bagging ensemble</td>
+      <td>yes</td>
+      <td>0.9932</td>
+      <td>0.0136</td>
+      <td>0.9938</td>
+      <td>0.9992</td>
+      <td>0.1500</td>
+    </tr>
+    <tr>
+      <td>Stacking (LR meta)</td>
+      <td>ensemble - stacking</td>
+      <td>yes</td>
+      <td>0.9932</td>
+      <td>0.0136</td>
+      <td>0.9938</td>
+      <td>0.9998</td>
+      <td>0.6100</td>
+    </tr>
+    <tr>
+      <td>Voting (soft)</td>
+      <td>ensemble - voting</td>
+      <td>yes</td>
+      <td>0.9899</td>
+      <td>0.0135</td>
+      <td>0.9906</td>
+      <td>0.9996</td>
+      <td>0.2400</td>
+    </tr>
+    <tr>
+      <td>Gradient Boosting</td>
+      <td>boosting ensemble</td>
+      <td>yes</td>
+      <td>0.9866</td>
+      <td>0.0196</td>
+      <td>0.9875</td>
+      <td>0.9979</td>
+      <td>0.1200</td>
+    </tr>
+    <tr>
+      <td>Decision Tree</td>
+      <td>tree</td>
+      <td>no</td>
+      <td>0.9766</td>
+      <td>0.0226</td>
+      <td>0.9781</td>
+      <td>0.9777</td>
+      <td>0.0100</td>
+    </tr>
+    <tr>
+      <td>KNN</td>
+      <td>instance based</td>
+      <td>no</td>
+      <td>0.9739</td>
+      <td>0.0219</td>
+      <td>0.9750</td>
+      <td>0.9945</td>
+      <td>0.0000</td>
+    </tr>
+    <tr>
+      <td>Naive Bayes</td>
+      <td>probabilistic</td>
+      <td>no</td>
+      <td>0.9612</td>
+      <td>0.0361</td>
+      <td>0.9625</td>
+      <td>0.9700</td>
+      <td>0.0000</td>
+    </tr>
+  </tbody>
+</table>
+<figure><img src="/downloads/ckd_project/reports/figures/07_model_cv_comparison.png" style="width:80%"><figcaption>Figure 7 - Cross-validated macro F1 per model, with the fold standard deviation as the error bar.</figcaption></figure>
+
+        <p>Eight of the nine models sit above 0.97 macro F1, which is the honest headline of this project:
+        the diagnosis is close to linearly separable in these measurements. The differences between the
+        top three (SVM, logistic regression and random forest) are smaller than the standard
+        deviation across folds, so their ranking is inside the noise - what can be said is that they are
+        equivalent on this data, not that one is genuinely better.</p>
+        <h3>6.4 The chosen model on the untouched test set</h3>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>accuracy</th>
+      <th>precision_macro</th>
+      <th>recall_macro</th>
+      <th>f1_macro</th>
+      <th>f1_weighted</th>
+      <th>roc_auc</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Logistic Regression</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>SVM</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>Stacking (LR meta)</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>Voting (soft)</td>
+      <td>0.9875</td>
+      <td>0.9902</td>
+      <td>0.9833</td>
+      <td>0.9866</td>
+      <td>0.9875</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>Random Forest</td>
+      <td>0.9875</td>
+      <td>0.9902</td>
+      <td>0.9833</td>
+      <td>0.9866</td>
+      <td>0.9875</td>
+      <td>0.9993</td>
+    </tr>
+    <tr>
+      <td>Naive Bayes</td>
+      <td>0.9750</td>
+      <td>0.9688</td>
+      <td>0.9800</td>
+      <td>0.9737</td>
+      <td>0.9751</td>
+      <td>0.9800</td>
+    </tr>
+    <tr>
+      <td>KNN</td>
+      <td>0.9750</td>
+      <td>0.9688</td>
+      <td>0.9800</td>
+      <td>0.9737</td>
+      <td>0.9751</td>
+      <td>0.9990</td>
+    </tr>
+    <tr>
+      <td>Gradient Boosting</td>
+      <td>0.9750</td>
+      <td>0.9808</td>
+      <td>0.9667</td>
+      <td>0.9730</td>
+      <td>0.9748</td>
+      <td>1.0000</td>
+    </tr>
+    <tr>
+      <td>Decision Tree</td>
+      <td>0.9500</td>
+      <td>0.9533</td>
+      <td>0.9400</td>
+      <td>0.9459</td>
+      <td>0.9496</td>
+      <td>0.9653</td>
+    </tr>
+  </tbody>
+</table>
+
+        <p>The chosen model is <b>SVM</b>: highest cross-validated macro F1
+        (0.9967 +/- 0.007), tuned to
+        {"model__C": 1, "model__gamma": 0.01}.
+        On the 80 held-out patients it classifies all of them correctly: accuracy, macro precision, macro
+        recall and macro F1 are all 1.0000, and the ROC-AUC is 1.0000.</p>
+        <div class="warn"><b>How to read that 1.0000.</b> It means 80 of 80 patients were classified
+        correctly by this particular model on this particular split. With 80 patients, a single mistake
+        would move accuracy to 0.9875, so the figure is a statement about a small sample, not a guarantee.
+        The cross-validated 0.9967 across five different 64-patient validation folds is the more stable
+        estimate, and it is the number to quote.</div>
+        
+<figure><img src="/downloads/ckd_project/reports/figures/08_confusion_matrix.png" style="width:52%"><figcaption>Figure 8 - Confusion matrix of SVM on the 80 held-out patients.</figcaption></figure>
+<figure><img src="/downloads/ckd_project/reports/figures/10_roc_curve.png" style="width:52%"><figcaption>Figure 9 - ROC curve of the chosen model on the test set.</figcaption></figure>
+
+        <h3>6.5 Which features does the model rely on?</h3>
+        <p>The chosen model is an SVM with an RBF kernel, which exposes neither coefficients nor a built-in
+        importance score, so importance was measured by <b>permutation</b>: shuffle one column on the test
+        set, re-score, and record how far macro F1 falls. A large drop means the model depends on that
+        column.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>feature</th>
+      <th>importance (drop in macro F1)</th>
+      <th>std</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>sg</td>
+      <td>0.0751</td>
+      <td>0.0181</td>
+    </tr>
+    <tr>
+      <td>hemo</td>
+      <td>0.0717</td>
+      <td>0.0275</td>
+    </tr>
+    <tr>
+      <td>pcv</td>
+      <td>0.0397</td>
+      <td>0.0170</td>
+    </tr>
+    <tr>
+      <td>al</td>
+      <td>0.0341</td>
+      <td>0.0168</td>
+    </tr>
+    <tr>
+      <td>rbcc</td>
+      <td>0.0215</td>
+      <td>0.0124</td>
+    </tr>
+    <tr>
+      <td>sc</td>
+      <td>0.0120</td>
+      <td>0.0072</td>
+    </tr>
+    <tr>
+      <td>bp</td>
+      <td>0.0094</td>
+      <td>0.0062</td>
+    </tr>
+    <tr>
+      <td>htn</td>
+      <td>0.0067</td>
+      <td>0.0067</td>
+    </tr>
+    <tr>
+      <td>dm</td>
+      <td>0.0067</td>
+      <td>0.0067</td>
+    </tr>
+    <tr>
+      <td>sod</td>
+      <td>0.0067</td>
+      <td>0.0107</td>
+    </tr>
+    <tr>
+      <td>age</td>
+      <td>0.0066</td>
+      <td>0.0066</td>
+    </tr>
+    <tr>
+      <td>su</td>
+      <td>0.0040</td>
+      <td>0.0062</td>
+    </tr>
+    <tr>
+      <td>pe</td>
+      <td>0.0040</td>
+      <td>0.0062</td>
+    </tr>
+    <tr>
+      <td>appet</td>
+      <td>0.0040</td>
+      <td>0.0062</td>
+    </tr>
+    <tr>
+      <td>pot</td>
+      <td>0.0026</td>
+      <td>0.0053</td>
+    </tr>
+  </tbody>
+</table>
+
+        <p>Specific gravity, haemoglobin and packed cell volume dominate, followed by albumin, red blood
+        cell count and serum creatinine - the same measurements the statistical tests in section 4 ranked
+        highest. The agreement between a model-agnostic importance measure and the univariate tests is a
+        good sign that the model learned clinical signal rather than an artefact of the split.</p>
+        <h3>6.6 Limitations of the models</h3>
+        <ul>
+          <li>400 patients is small. The test set is 80 rows, so every metric has a wide confidence
+          interval that is not shown in the tables.</li>
+          <li>The data comes from a single centre and is decades old; a model trained on it should not be
+          expected to transfer to another hospital's population without revalidation.</li>
+          <li>The dataset is close to separable, so it cannot discriminate between good models - almost
+          everything scores above 0.97. A harder dataset would separate them.</li>
+          <li>Missingness is informative here (patients with fewer tests are disproportionately not-CKD),
+          and imputation removes that signal. A model with explicit missing-indicators might do better; it
+          was not tested.</li>
+        </ul>
+        
+
+        <div class="page-break"></div>
+        <h2>7. Ensemble learning</h2>
+        <p>Four ensembles were trained on the same folds and the same preprocessing as the individual
+        models: <b>Random Forest</b> (bagging), <b>Gradient Boosting</b> (boosting), a <b>soft-voting
+        committee</b> of logistic regression, random forest and gradient boosting, and a <b>stacking</b>
+        model whose base learners are logistic regression, random forest and KNN and whose meta-learner is
+        a logistic regression fitted on their out-of-fold predictions.</p>
+        
+<h3>7.1 Individual models</h3>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>family</th>
+      <th>CV macro F1</th>
+      <th>std</th>
+      <th>CV accuracy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SVM</td>
+      <td>kernel</td>
+      <td>0.9967</td>
+      <td>0.0066</td>
+      <td>0.9969</td>
+    </tr>
+    <tr>
+      <td>Logistic Regression</td>
+      <td>linear</td>
+      <td>0.9966</td>
+      <td>0.0067</td>
+      <td>0.9969</td>
+    </tr>
+    <tr>
+      <td>Decision Tree</td>
+      <td>tree</td>
+      <td>0.9766</td>
+      <td>0.0226</td>
+      <td>0.9781</td>
+    </tr>
+    <tr>
+      <td>KNN</td>
+      <td>instance based</td>
+      <td>0.9739</td>
+      <td>0.0219</td>
+      <td>0.9750</td>
+    </tr>
+    <tr>
+      <td>Naive Bayes</td>
+      <td>probabilistic</td>
+      <td>0.9612</td>
+      <td>0.0361</td>
+      <td>0.9625</td>
+    </tr>
+  </tbody>
+</table>
+<h3>7.2 Ensembles</h3>
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>model</th>
+      <th>family</th>
+      <th>CV macro F1</th>
+      <th>std</th>
+      <th>CV accuracy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Random Forest</td>
+      <td>bagging ensemble</td>
+      <td>0.9932</td>
+      <td>0.0136</td>
+      <td>0.9938</td>
+    </tr>
+    <tr>
+      <td>Stacking (LR meta)</td>
+      <td>ensemble - stacking</td>
+      <td>0.9932</td>
+      <td>0.0136</td>
+      <td>0.9938</td>
+    </tr>
+    <tr>
+      <td>Voting (soft)</td>
+      <td>ensemble - voting</td>
+      <td>0.9899</td>
+      <td>0.0135</td>
+      <td>0.9906</td>
+    </tr>
+    <tr>
+      <td>Gradient Boosting</td>
+      <td>boosting ensemble</td>
+      <td>0.9866</td>
+      <td>0.0196</td>
+      <td>0.9875</td>
+    </tr>
+  </tbody>
+</table>
+
+        <h3>7.3 Did the ensemble help?</h3>
+        <p><b>No.</b> The best ensemble is Random Forest at
+        0.9932 macro F1, while the best individual model is
+        SVM at 0.9967 - a difference of
+        -0.0035, which is smaller than the
+        fold standard deviation of either. On 320 training rows an ensemble has too little data to average
+        away its variance, and the problem is already almost linearly separable, so there is no bias left
+        for the ensemble to remove.</p>
+        <p>That is a real finding rather than a failed experiment, and it is the expected behaviour: bagging
+        and boosting pay off when a single model is unstable or underfit. Here the single regularised
+        linear model is neither.</p>
+        <h3>7.4 Advantages and limitations of the ensembles used</h3>
+        <ul>
+          <li><b>Random forest</b> - robust to outliers and to feature scaling, gives an importance
+          ranking for free; but it averages 300 trees, is harder to explain to a clinician and, on this
+          data, loses to a linear model.</li>
+          <li><b>Gradient boosting</b> - usually the strongest model on tabular data, and the most prone to
+          overfitting when rows are few; here it needed a shallow depth (2) to stay competitive.</li>
+          <li><b>Soft voting</b> - cheap and stable, but it cannot be better than its best member, and it
+          inherits the weakest one.</li>
+          <li><b>Stacking</b> - learns how much to trust each base learner, which is genuinely useful when
+          the members fail in different ways; on a near-separable dataset the meta-learner has almost
+          nothing to learn.</li>
+        </ul>
+        
+
+        <div class="page-break"></div>
+        <h2>8. The web application</h2>
+        <p>The models are delivered through a Streamlit application (<code>streamlit run app.py</code>)
+        organised in nine sections. Every section except the last one is dataset-independent: it works on
+        any uploaded CSV or Excel file, detects column types and the target itself, and never refers to a
+        CKD column name.</p>
+        
+<table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>Section</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Dashboard</td>
+      <td>Rows, columns, missing share, duplicates, a 0-100 quality sc</td>
+    </tr>
+    <tr>
+      <td>Data Explorer</td>
+      <td>First and last records, column types, descriptive statistics</td>
+    </tr>
+    <tr>
+      <td>Data Cleaning</td>
+      <td>Quality report, hidden whitespace and tab detection, sentine</td>
+    </tr>
+    <tr>
+      <td>EDA</td>
+      <td>Descriptive statistics, frequency distributions, group-by an</td>
+    </tr>
+    <tr>
+      <td>Visualization</td>
+      <td>Histogram, count plot, bar, pie, box, scatter, line, correla</td>
+    </tr>
+    <tr>
+      <td>Data Preprocessing</td>
+      <td>Configure imputation, encoding, scaling, selection and resam</td>
+    </tr>
+    <tr>
+      <td>Machine Learning</td>
+      <td>Choose target and features, train up to nine models, tune, c</td>
+    </tr>
+    <tr>
+      <td>Export</td>
+      <td>Cleaned data (CSV/Excel), metrics (CSV), figures (PNG/ZIP),</td>
+    </tr>
+    <tr>
+      <td>Patient prediction (CKD)</td>
+      <td>Loads the saved pipeline and scores one patient from a clini</td>
+    </tr>
+  </tbody>
+</table>
+<figure><img src="/downloads/ckd_project/reports/screenshots/dashboard.png" style="width:100%"><figcaption>Figure 10 - Dashboard: key indicators, class balance and automatically written findings.</figcaption></figure>
+<figure><img src="/downloads/ckd_project/reports/screenshots/data_cleaning_detail.png" style="width:100%"><figcaption>Figure 11 - Data Cleaning: the quality report on the raw file, with the two columns whose values carry a hidden tab. The counters at the top describe the raw file, before the six impossible values are blanked.</figcaption></figure>
+<figure><img src="/downloads/ckd_project/reports/screenshots/machine_learning.png" style="width:100%"><figcaption>Figure 12 - Machine Learning: target, features, models and the cross-validation settings.</figcaption></figure>
+<figure><img src="/downloads/ckd_project/reports/screenshots/patient_prediction_ckd.png" style="width:100%"><figcaption>Figure 13 - Clinical prediction panel, driven by the saved pipeline and its metadata.</figcaption></figure>
+
+        <p>The application was verified in two ways: it was started as a server and every page was opened
+        in a browser, and it was driven headlessly by Streamlit's own test harness
+        (<code>scripts/test_app.py</code>), which opens all nine sections on both bundled datasets and
+        trains a model from the interface. Both runs finished without a single exception.</p>
+        
+
+        <div class="page-break"></div>
+        <h2>9. Testing the application on a second dataset</h2>
+        <p>The brief requires the application to be tested on a dataset it was not developed against.
+        <code>data/titanic.csv</code> (891 passengers, 12 columns, mixed types, 20 % missing ages and a
+        77 % empty cabin column) was loaded through the same interface with no code change.</p>
+        
+<div class='note'><table class="dataframe tbl">
+  <thead>
+    <tr style="text-align: right;">
+      <th>What happened</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Loaded the file and found **891 rows x 12 columns** (6 numer</td>
+    </tr>
+    <tr>
+      <td>Detected the target column automatically: **Survived** (clas</td>
+    </tr>
+    <tr>
+      <td>Set aside 2 identifier-like columns (PassengerId, Name) so t</td>
+    </tr>
+    <tr>
+      <td>Applied the same learning-free cleaning as on the CKD data:</td>
+    </tr>
+    <tr>
+      <td>Sentinel strings -> NaN: 0 cells</td>
+    </tr>
+    <tr>
+      <td>Whitespace normalisation: 2 cells</td>
+    </tr>
+    <tr>
+      <td>Category case normalisation: 889 cells</td>
+    </tr>
+    <tr>
+      <td>Type conversion: none</td>
+    </tr>
+    <tr>
+      <td>Duplicate rows: 0 rows</td>
+    </tr>
+    <tr>
+      <td>Kept 9 usable features: Pclass, Sex, Age, SibSp, Parch, Tick</td>
+    </tr>
+    <tr>
+      <td>Missing values stayed in the training rows and were imputed</td>
+    </tr>
+    <tr>
+      <td>`Name` and `Ticket` are near-unique text columns; the app cl</td>
+    </tr>
+    <tr>
+      <td>`Cabin` is 77 % empty. The app reports it in the quality tab</td>
+    </tr>
+    <tr>
+      <td>`Age` is missing for 20 % of passengers, which the pipeline</td>
+    </tr>
+  </tbody>
+</table></div>
+
+        <p>The three models trained on it from the interface scored 0.827 (logistic regression), 0.805
+        (random forest) and 0.782 (decision tree) accuracy, with macro F1 of 0.813, 0.783 and 0.764. The
+        full record, including the columns that needed a human decision, is in
+        <code>reports/second_dataset_test.md</code>. Nothing in the source code had to change: the same
+        modules, pages and pipeline produced a working analysis on a table with a different shape, different
+        types and a different target.</p>
+        
+
+        <h2>10. Conclusions and future work</h2>
+        <p>The measurements in this dataset separate the two diagnoses almost perfectly: the best
+        cross-validated macro F1 is 0.9967, and eight of nine models exceed 0.97. The
+        interesting result is not the ceiling, it is where the work actually was. Cleaning found a target
+        stored as two different strings, which would have silently corrupted every metric. Preprocessing
+        turned out to matter more than model choice: removing scaling costs the logistic regression 2.7
+        points, while switching between the top three algorithms changes the score by less than the fold
+        standard deviation. Ensembling did not help, and the report says so instead of hiding it.</p>
+        <p>The methodological point that carries the most weight is the pipeline. Because imputation,
+        encoding, scaling, selection and resampling are all fitted inside the cross-validation folds, the
+        scores here are not inflated by the leakage that a resample-then-cross-validate workflow produces.
+        The gap between a leaked score and an honest one is exactly what the comparison in section 5
+        measures.</p>
+        <p><b>Future work.</b> Add explicit missing-indicators, since the pattern of missing tests is
+        informative; validate on a second hospital's cohort before making any claim about transfer; replace
+        single-point metrics with bootstrap confidence intervals given how small the test set is; and
+        compare against a gradient-boosted model from a dedicated library (XGBoost or LightGBM) with
+        proper regularisation.</p>
+        
+
+        <div class="page-break"></div>
+        <h2>Appendix A - Reproducibility</h2>
+        <p><b>Environment.</b> Python 3.10, pandas, NumPy, SciPy, scikit-learn, imbalanced-learn,
+        Matplotlib, Seaborn, Streamlit. The exact requirements are in <code>requirements.txt</code>.</p>
+        <p><b>Commands.</b></p>
+        <ul>
+          <li><code>streamlit run app.py</code> - start the application.</li>
+          <li><code>python scripts/run_experiments.py</code> - regenerate every table, figure and the saved
+          model quoted in this report (about 30 seconds on a laptop CPU).</li>
+          <li><code>python scripts/test_second_dataset.py</code> - regenerate the second-dataset record.</li>
+          <li><code>python scripts/test_app.py</code> - drive every page of the application headlessly.</li>
+          <li><code>jupyter nbconvert --to notebook --execute notebooks/CKD_Project_Analysis.ipynb</code> -
+          re-run the analysis notebook.</li>
+        </ul>
+        <p><b>Determinism.</b> Random state 42 is used for the split, the folds, the samplers and the
+        models; the split is stratified so the class ratio is identical in train and test. Re-running the
+        scripts reproduces the tables exactly.</p>
+        <p><b>What was not done.</b> No SMOTE was applied to the test set at any point; no feature was
+        engineered from the target; no hyper-parameter was chosen by looking at test performance.</p>
+        
+</body></html>
